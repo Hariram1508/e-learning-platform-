@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { computeProgressStats } from "@/lib/courses";
-import { ensureLearner, getActiveLearnerId } from "@/lib/learner";
+import { getCurrentUser } from "@/lib/learner";
 
 interface ProgressBody {
   lessonId?: string;
@@ -11,6 +11,14 @@ interface ProgressBody {
 
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return Response.json(
+        { error: "Please sign in to save your lesson progress." },
+        { status: 401 }
+      );
+    }
+
     const body = (await request.json()) as ProgressBody;
     const lessonId = body.lessonId?.trim();
 
@@ -31,15 +39,12 @@ export async function POST(request: Request) {
       return Response.json({ error: "Lesson not found" }, { status: 404 });
     }
 
-    const learnerId = await getActiveLearnerId();
-    await ensureLearner(learnerId);
-
     const courseId = lesson.module.courseId;
 
     const existing = await prisma.lessonProgress.findUnique({
       where: {
         learnerId_lessonId: {
-          learnerId,
+          learnerId: user.id,
           lessonId,
         },
       },
@@ -61,7 +66,7 @@ export async function POST(request: Request) {
       prisma.lessonProgress.upsert({
         where: {
           learnerId_lessonId: {
-            learnerId,
+            learnerId: user.id,
             lessonId,
           },
         },
@@ -72,7 +77,7 @@ export async function POST(request: Request) {
           completedAt,
         },
         create: {
-          learnerId,
+          learnerId: user.id,
           lessonId,
           completed: nextCompleted,
           watchedSec: nextWatchedSec,
@@ -83,7 +88,7 @@ export async function POST(request: Request) {
       prisma.enrollment.upsert({
         where: {
           learnerId_courseId: {
-            learnerId,
+            learnerId: user.id,
             courseId,
           },
         },
@@ -91,7 +96,7 @@ export async function POST(request: Request) {
           lastLessonId: lessonId,
         },
         create: {
-          learnerId,
+          learnerId: user.id,
           courseId,
           lastLessonId: lessonId,
         },
@@ -106,7 +111,7 @@ export async function POST(request: Request) {
 
     const completedCount = await prisma.lessonProgress.count({
       where: {
-        learnerId,
+        learnerId: user.id,
         lessonId: { in: lessonIds },
         completed: true,
       },

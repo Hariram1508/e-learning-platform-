@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { getCourseBySlug } from "@/lib/courses";
 import { getActiveLearnerId } from "@/lib/learner";
 
@@ -17,7 +18,9 @@ export async function GET(
 
     return Response.json({ course });
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET /api/courses/[slug] error:", error);
     return Response.json({ error: "Failed to load course" }, { status: 500 });
   }
 }
+

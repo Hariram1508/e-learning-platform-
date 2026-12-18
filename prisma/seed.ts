@@ -1,8 +1,7 @@
 import { PrismaClient } from "@prisma/client";
+import { hashPassword } from "../src/lib/auth";
 
 const prisma = new PrismaClient();
-
-const DEFAULT_LEARNER_ID = "default-learner";
 
 type SeedLesson = {
   title: string;
@@ -28,6 +27,9 @@ type SeedCourse = {
   instructor: string;
   instructorRole: string;
   accentColor: string;
+  rating: number;
+  studentsCount: number;
+  featured: boolean;
   outcomes: string[];
   modules: SeedModule[];
 };
@@ -51,6 +53,9 @@ const courses: SeedCourse[] = [
     instructor: "Karthik Sundaram",
     instructorRole: "Principal Staff Engineer",
     accentColor: "#4f46e5",
+    rating: 4.9,
+    studentsCount: 3420,
+    featured: true,
     outcomes: [
       "Model relational schemas and seed scripts with Prisma ORM",
       "Combine Server Components and Client Components without waterfalls",
@@ -150,7 +155,6 @@ export async function POST(request: Request) {
   if (!body.lessonId) {
     return Response.json({ error: "lessonId is required" }, { status: 400 });
   }
-  // Upsert progress in SQLite
   return Response.json({ ok: true });
 }
 \`\`\``,
@@ -181,6 +185,9 @@ Learners expect completion toggles to respond in under 50ms. Update local React 
     instructor: "Priya Natarajan",
     instructorRole: "Staff Frontend Architect",
     accentColor: "#0284c7",
+    rating: 4.8,
+    studentsCount: 2180,
+    featured: true,
     outcomes: [
       "Model API states cleanly using discriminated unions",
       "Build reusable generic helpers without losing type inference",
@@ -248,6 +255,9 @@ Define lightweight DTO types in \`src/lib/types.ts\` so API responses and UI com
     instructor: "Arjun Menon",
     instructorRole: "Database Reliability Lead",
     accentColor: "#059669",
+    rating: 4.8,
+    studentsCount: 1850,
+    featured: false,
     outcomes: [
       "Eliminate N+1 queries using batched joins and includes",
       "Choose effective composite indexes for read-heavy dashboards",
@@ -310,6 +320,9 @@ Use \`400\` for malformed input, \`404\` when a course or lesson slug does not e
     instructor: "Meera Krishnan",
     instructorRole: "Design Systems Lead",
     accentColor: "#d97706",
+    rating: 4.9,
+    studentsCount: 2640,
+    featured: true,
     outcomes: [
       "Build cohesive color and spacing tokens with Tailwind CSS",
       "Design readable lesson players with distraction-free layouts",
@@ -359,6 +372,9 @@ A great course player keeps three actions always within reach:
     instructor: "Vikramaditya Rao",
     instructorRole: "AI Systems Engineer",
     accentColor: "#7c3aed",
+    rating: 4.9,
+    studentsCount: 4120,
+    featured: true,
     outcomes: [
       "Stream token responses cleanly to React clients",
       "Enforce deterministic JSON schemas for tool execution",
@@ -405,6 +421,9 @@ Treat every tool argument from an LLM as untrusted user input: validate schemas,
     instructor: "Deepak Rajendran",
     instructorRole: "Cloud Infrastructure Lead",
     accentColor: "#e11d48",
+    rating: 4.7,
+    studentsCount: 1590,
+    featured: false,
     outcomes: [
       "Write slim multi-stage Dockerfiles for Node.js and Next.js",
       "Separate build-time and runtime environment variables cleanly",
@@ -445,17 +464,42 @@ Always run \`tsc --noEmit\`, \`npm run lint\`, and \`npm run build\` before merg
 async function main() {
   console.log("Seeding LearnCraft e-learning database...");
 
-  await prisma.learner.upsert({
-    where: { id: DEFAULT_LEARNER_ID },
-    update: {},
-    create: {
-      id: DEFAULT_LEARNER_ID,
+  const demoPasswordHash = hashPassword("password123");
+
+  const student = await prisma.learner.upsert({
+    where: { email: "alex@learncraft.dev" },
+    update: {
       name: "Alex Rivera",
+      passwordHash: demoPasswordHash,
+      role: "STUDENT",
+      headline: "Full-Stack Developer",
+    },
+    create: {
       email: "alex@learncraft.dev",
+      name: "Alex Rivera",
+      passwordHash: demoPasswordHash,
+      role: "STUDENT",
+      headline: "Full-Stack Developer",
     },
   });
 
-  // Reset curriculum tables cleanly while preserving custom learner data if re-run
+  await prisma.learner.upsert({
+    where: { email: "karthik@learncraft.dev" },
+    update: {
+      name: "Karthik Sundaram",
+      passwordHash: demoPasswordHash,
+      role: "INSTRUCTOR",
+      headline: "Principal Staff Engineer",
+    },
+    create: {
+      email: "karthik@learncraft.dev",
+      name: "Karthik Sundaram",
+      passwordHash: demoPasswordHash,
+      role: "INSTRUCTOR",
+      headline: "Principal Staff Engineer",
+    },
+  });
+
   await prisma.course.deleteMany();
 
   let firstCourseId: string | null = null;
@@ -478,6 +522,9 @@ async function main() {
         instructor: courseData.instructor,
         instructorRole: courseData.instructorRole,
         accentColor: courseData.accentColor,
+        rating: courseData.rating,
+        studentsCount: courseData.studentsCount,
+        featured: courseData.featured,
         outcomes: JSON.stringify(courseData.outcomes),
         totalMinutes,
         modules: {
@@ -516,12 +563,11 @@ async function main() {
     }
   }
 
-  // Seed one active enrollment with initial progress so the dashboard shows live tracking right away
   if (firstCourseId && firstLessonIds.length >= 2) {
     await prisma.enrollment.upsert({
       where: {
         learnerId_courseId: {
-          learnerId: DEFAULT_LEARNER_ID,
+          learnerId: student.id,
           courseId: firstCourseId,
         },
       },
@@ -529,7 +575,7 @@ async function main() {
         lastLessonId: firstLessonIds[1],
       },
       create: {
-        learnerId: DEFAULT_LEARNER_ID,
+        learnerId: student.id,
         courseId: firstCourseId,
         lastLessonId: firstLessonIds[1],
       },
@@ -538,13 +584,13 @@ async function main() {
     await prisma.lessonProgress.upsert({
       where: {
         learnerId_lessonId: {
-          learnerId: DEFAULT_LEARNER_ID,
+          learnerId: student.id,
           lessonId: firstLessonIds[0],
         },
       },
       update: {},
       create: {
-        learnerId: DEFAULT_LEARNER_ID,
+        learnerId: student.id,
         lessonId: firstLessonIds[0],
         completed: true,
         watchedSec: 720,
@@ -554,7 +600,7 @@ async function main() {
     });
   }
 
-  console.log(`Seeded ${courses.length} courses and default learner successfully.`);
+  console.log(`Seeded ${courses.length} courses and demo accounts successfully.`);
 }
 
 main()

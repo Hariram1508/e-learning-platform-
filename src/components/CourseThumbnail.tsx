@@ -6,20 +6,20 @@ interface CourseThumbnailProps {
   accentColor: string;
 }
 
-function getCategoryIcon(category: string) {
+function renderCategoryIcon(category: string) {
   switch (category) {
     case "Web Development":
-      return Code2;
+      return <Code2 className="h-3.5 w-3.5" />;
     case "Backend & APIs":
-      return Database;
+      return <Database className="h-3.5 w-3.5" />;
     case "UI/UX Design":
-      return Palette;
+      return <Palette className="h-3.5 w-3.5" />;
     case "AI & Data":
-      return Cpu;
+      return <Cpu className="h-3.5 w-3.5" />;
     case "DevOps":
-      return Terminal;
+      return <Terminal className="h-3.5 w-3.5" />;
     default:
-      return Layers;
+      return <Layers className="h-3.5 w-3.5" />;
   }
 }
 
@@ -28,8 +28,6 @@ export function CourseThumbnail({
   level,
   accentColor,
 }: CourseThumbnailProps) {
-  const Icon = getCategoryIcon(category);
-
   return (
     <div
       className="relative flex h-40 w-full items-end justify-between overflow-hidden p-5 text-white"
@@ -49,7 +47,7 @@ export function CourseThumbnail({
 
       <div className="relative z-10 flex flex-col gap-2">
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium backdrop-blur-sm">
-          <Icon className="h-3.5 w-3.5" />
+          {renderCategoryIcon(category)}
           {category}
         </span>
       </div>

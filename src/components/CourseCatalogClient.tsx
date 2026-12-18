@@ -4,12 +4,15 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   ArrowRight,
+  Award,
   BookOpen,
   CheckCircle2,
   Clock,
   Play,
   Search,
   Sparkles,
+  Star,
+  Users,
 } from "lucide-react";
 import type { CourseSummaryDTO } from "@/lib/courses";
 import { CourseThumbnail } from "@/components/CourseThumbnail";
@@ -17,11 +20,15 @@ import { ProgressBar } from "@/components/ProgressBar";
 
 interface CourseCatalogClientProps {
   courses: CourseSummaryDTO[];
+  learnerName: string | null;
 }
 
 const LEVELS = ["All", "Beginner", "Intermediate", "Advanced"] as const;
 
-export function CourseCatalogClient({ courses }: CourseCatalogClientProps) {
+export function CourseCatalogClient({
+  courses,
+  learnerName,
+}: CourseCatalogClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedLevel, setSelectedLevel] = useState<string>("All");
@@ -68,14 +75,18 @@ export function CourseCatalogClient({ courses }: CourseCatalogClientProps) {
     () => courses.reduce((sum, c) => sum + c.completedLessons, 0),
     [courses]
   );
+  const totalStudentsCount = useMemo(
+    () => courses.reduce((sum, c) => sum + c.studentsCount, 0),
+    [courses]
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-10">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-slate-900 px-6 py-10 text-white shadow-lg sm:px-10 sm:py-12">
+      {/* Academy Hero Banner */}
+      <section className="relative overflow-hidden rounded-3xl bg-slate-900 px-6 py-10 text-white shadow-xl sm:px-10 sm:py-12">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl"
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-indigo-500/25 blur-3xl"
         />
         <div
           aria-hidden="true"
@@ -86,31 +97,69 @@ export function CourseCatalogClient({ courses }: CourseCatalogClientProps) {
           <div className="max-w-2xl space-y-4">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/30 bg-indigo-500/15 px-3 py-1 text-xs font-semibold text-indigo-200">
               <Sparkles className="h-3.5 w-3.5" />
-              Interactive Full-Stack Curriculum
+              {learnerName
+                ? `Welcome back, ${learnerName}`
+                : "LearnCraft Engineering Academy"}
             </span>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Learn engineering skills through structured lessons &amp; live progress tracking.
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-[2.6rem] lg:leading-[1.15]">
+              Master real-world engineering with structured video courses &amp; certificates.
             </h1>
             <p className="text-base text-slate-300 leading-relaxed">
-              Browse curated courses across web development, databases, UI engineering, AI,
-              and DevOps. Watch lessons, take persistent notes, and pick up right where you left off.
+              Learn full-stack TypeScript, databases, UI systems, AI engineering, and DevOps
+              through interactive lessons, code guides, and persistent progress tracking.
             </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {learnerName ? (
+                <Link
+                  href="/my-learning"
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
+                >
+                  Go to My Learning
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
+                  >
+                    Join Free &amp; Start Learning
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+                  >
+                    Sign In
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:w-80 shrink-0">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:w-80 shrink-0">
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
               <p className="text-2xl font-bold">{courses.length}</p>
-              <p className="text-xs text-slate-300 mt-0.5">Courses</p>
+              <p className="text-xs text-slate-300 mt-0.5">Expert Courses</p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
               <p className="text-2xl font-bold">{totalLessonsCount}</p>
-              <p className="text-xs text-slate-300 mt-0.5">Lessons</p>
+              <p className="text-xs text-slate-300 mt-0.5">Video &amp; Reading Lessons</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+              <p className="text-2xl font-bold text-amber-300">4.8★</p>
+              <p className="text-xs text-slate-300 mt-0.5">
+                {totalStudentsCount.toLocaleString()} Enrollments
+              </p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
               <p className="text-2xl font-bold text-emerald-400">
-                {completedLessonsCount}
+                {learnerName ? completedLessonsCount : "100%"}
               </p>
-              <p className="text-xs text-slate-300 mt-0.5">Completed</p>
+              <p className="text-xs text-slate-300 mt-0.5">
+                {learnerName ? "Lessons Finished" : "Verified Certificates"}
+              </p>
             </div>
           </div>
         </div>
@@ -121,7 +170,7 @@ export function CourseCatalogClient({ courses }: CourseCatalogClientProps) {
         <section aria-labelledby="continue-heading" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 id="continue-heading" className="text-lg font-bold text-slate-900">
-              Continue Learning
+              Pick Up Where You Left Off
             </h2>
             <Link
               href="/my-learning"
@@ -192,7 +241,7 @@ export function CourseCatalogClient({ courses }: CourseCatalogClientProps) {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search courses, topics, or instructors..."
+              placeholder="Search courses, skills, or instructors..."
               className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
             />
           </div>
@@ -211,17 +260,19 @@ export function CourseCatalogClient({ courses }: CourseCatalogClientProps) {
               ))}
             </select>
 
-            <button
-              type="button"
-              onClick={() => setOnlyInProgress((prev) => !prev)}
-              className={`rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
-                onlyInProgress
-                  ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              Enrolled Only
-            </button>
+            {learnerName ? (
+              <button
+                type="button"
+                onClick={() => setOnlyInProgress((prev) => !prev)}
+                className={`rounded-xl border px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                  onlyInProgress
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                Enrolled Only
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -272,94 +323,124 @@ export function CourseCatalogClient({ courses }: CourseCatalogClientProps) {
           </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredCourses.map((course) => (
-              <article
-                key={course.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <Link href={`/courses/${course.slug}`} className="block">
-                  <CourseThumbnail
-                    category={course.category}
-                    level={course.level}
-                    accentColor={course.accentColor}
-                  />
-                </Link>
+            {filteredCourses.map((course) => {
+              const instructorInitials = course.instructor
+                .split(" ")
+                .map((p) => p[0])
+                .join("")
+                .slice(0, 2);
 
-                <div className="flex flex-1 flex-col justify-between p-5 space-y-5">
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span className="flex items-center gap-1">
-                        <BookOpen className="h-3.5 w-3.5" />
-                        {course.totalLessons} lessons
+              return (
+                <article
+                  key={course.id}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:shadow-md"
+                >
+                  <Link href={`/courses/${course.slug}`} className="relative block">
+                    <CourseThumbnail
+                      category={course.category}
+                      level={course.level}
+                      accentColor={course.accentColor}
+                    />
+                    {course.featured ? (
+                      <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold text-slate-950 shadow-xs">
+                        <Award className="h-3 w-3" />
+                        Featured
                       </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {course.totalMinutes} min
-                      </span>
-                    </div>
-
-                    <Link href={`/courses/${course.slug}`} className="block">
-                      <h3 className="text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
-                        {course.title}
-                      </h3>
-                    </Link>
-
-                    <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
-                      {course.subtitle}
-                    </p>
-                  </div>
-
-                  <div className="space-y-4 pt-2 border-t border-slate-100">
-                    {course.enrolled ? (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs font-medium">
-                          <span className="flex items-center gap-1 text-slate-700">
-                            {course.progressPercent === 100 ? (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                Completed
-                              </>
-                            ) : (
-                              `${course.completedLessons}/${course.totalLessons} lessons`
-                            )}
-                          </span>
-                          <span className="font-semibold text-slate-900">
-                            {course.progressPercent}%
-                          </span>
-                        </div>
-                        <ProgressBar
-                          percent={course.progressPercent}
-                          accentColor={course.accentColor}
-                        />
-                      </div>
                     ) : null}
+                  </Link>
 
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-slate-900">
-                          {course.instructor}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-500">
-                          {course.instructorRole}
-                        </p>
+                  <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between text-xs text-slate-500">
+                        <span className="inline-flex items-center gap-1 font-semibold text-amber-600">
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                          {course.rating.toFixed(1)}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Users className="h-3.5 w-3.5" />
+                          {course.studentsCount.toLocaleString()}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          {course.totalLessons} lessons
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          {course.totalMinutes}m
+                        </span>
                       </div>
 
-                      <Link
-                        href={`/courses/${course.slug}`}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-600"
-                      >
-                        {course.enrolled
-                          ? course.progressPercent === 100
-                            ? "Review"
-                            : "Continue"
-                          : "View Course"}
-                        <ArrowRight className="h-3.5 w-3.5" />
+                      <Link href={`/courses/${course.slug}`} className="block">
+                        <h3 className="text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                          {course.title}
+                        </h3>
                       </Link>
+
+                      <p className="text-sm text-slate-600 line-clamp-2 leading-relaxed">
+                        {course.subtitle}
+                      </p>
+                    </div>
+
+                    <div className="space-y-4 pt-3 border-t border-slate-100">
+                      {course.enrolled ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs font-medium">
+                            <span className="flex items-center gap-1 text-slate-700">
+                              {course.progressPercent === 100 ? (
+                                <>
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                  Completed
+                                </>
+                              ) : (
+                                `${course.completedLessons}/${course.totalLessons} lessons`
+                              )}
+                            </span>
+                            <span className="font-semibold text-slate-900">
+                              {course.progressPercent}%
+                            </span>
+                          </div>
+                          <ProgressBar
+                            percent={course.progressPercent}
+                            accentColor={course.accentColor}
+                          />
+                        </div>
+                      ) : null}
+
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                            style={{ backgroundColor: course.accentColor }}
+                          >
+                            {instructorInitials}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-slate-900">
+                              {course.instructor}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500">
+                              {course.instructorRole}
+                            </p>
+                          </div>
+                        </div>
+
+                        <Link
+                          href={`/courses/${course.slug}`}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-600"
+                        >
+                          {course.enrolled
+                            ? course.progressPercent === 100
+                              ? "Review"
+                              : "Continue"
+                            : "View Course"}
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

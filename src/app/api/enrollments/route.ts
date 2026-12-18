@@ -1,10 +1,5 @@
-import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import {
-  ensureLearner,
-  getActiveLearnerId,
-  LEARNER_COOKIE_NAME,
-} from "@/lib/learner";
+import { getCurrentUser } from "@/lib/learner";
 
 interface EnrollmentBody {
   courseId?: string;
@@ -13,6 +8,14 @@ interface EnrollmentBody {
 
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return Response.json(
+        { error: "Please sign in to enroll in this course." },
+        { status: 401 }
+      );
+    }
+
     const body = (await request.json()) as EnrollmentBody;
     const courseId = body.courseId?.trim();
 
@@ -36,34 +39,42 @@ export async function POST(request: Request) {
       return Response.json({ error: "Course not found" }, { status: 404 });
     }
 
-    const learnerId = await getActiveLearnerId();
-    await ensureLearner(learnerId);
-
     const firstLessonId = course.modules[0]?.lessons[0]?.id ?? null;
     const targetLessonId = body.lastLessonId ?? firstLessonId;
 
-    const enrollment = await prisma.enrollment.upsert({
+    const existingEnrollment = await prisma.enrollment.findUnique({
       where: {
         learnerId_courseId: {
-          learnerId,
+          learnerId: user.id,
           courseId: course.id,
         },
       },
-      update: targetLessonId ? { lastLessonId: targetLessonId } : {},
-      create: {
-        learnerId,
-        courseId: course.id,
-        lastLessonId: targetLessonId,
-      },
     });
 
-    const cookieStore = await cookies();
-    cookieStore.set(LEARNER_COOKIE_NAME, learnerId, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-    });
+    const [enrollment] = await prisma.$transaction([
+      prisma.enrollment.upsert({
+        where: {
+          learnerId_courseId: {
+            learnerId: user.id,
+            courseId: course.id,
+          },
+        },
+        update: targetLessonId ? { lastLessonId: targetLessonId } : {},
+        create: {
+          learnerId: user.id,
+          courseId: course.id,
+          lastLessonId: targetLessonId,
+        },
+      }),
+      ...(existingEnrollment
+        ? []
+        : [
+            prisma.course.update({
+              where: { id: course.id },
+              data: { studentsCount: { increment: 1 } },
+            }),
+          ]),
+    ]);
 
     return Response.json({ enrollment });
   } catch (error) {

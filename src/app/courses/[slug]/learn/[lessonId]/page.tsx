@@ -1,7 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getCourseBySlug } from "@/lib/courses";
-import { getActiveLearnerId } from "@/lib/learner";
+import { getCurrentUser } from "@/lib/learner";
 import { LessonPlayerClient } from "@/components/LessonPlayerClient";
 
 async function LessonPlayerLoader({
@@ -10,22 +10,34 @@ async function LessonPlayerLoader({
   params: Promise<{ slug: string; lessonId: string }>;
 }) {
   const { slug, lessonId } = await params;
-  const learnerId = await getActiveLearnerId();
-  const course = await getCourseBySlug(slug, learnerId);
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return redirect(
+      `/login?next=${encodeURIComponent(`/courses/${slug}/learn/${lessonId}`)}`
+    );
+  }
+
+  const course = await getCourseBySlug(slug, user.id);
 
   if (!course) {
-    notFound();
+    return notFound();
   }
 
   const lessonExists = course.modules.some((mod) =>
     mod.lessons.some((lesson) => lesson.id === lessonId)
   );
   if (!lessonExists) {
-    notFound();
+    return notFound();
   }
 
   return (
-    <LessonPlayerClient initialCourse={course} activeLessonId={lessonId} />
+    <LessonPlayerClient
+      key={lessonId}
+      initialCourse={course}
+      activeLessonId={lessonId}
+      learnerName={user.name}
+    />
   );
 }
 

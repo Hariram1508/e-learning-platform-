@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
   Award,
@@ -10,6 +11,7 @@ import {
   ChevronLeft,
   Circle,
   FileText,
+  GraduationCap,
   ListChecks,
   MonitorPlay,
   PanelRightClose,
@@ -17,9 +19,11 @@ import {
   Pause,
   Play,
   PlayCircle,
+  Printer,
   RotateCcw,
   Save,
   StickyNote,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourseDetailDTO, LessonDTO } from "@/lib/courses";
@@ -29,6 +33,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 interface LessonPlayerClientProps {
   initialCourse: CourseDetailDTO;
   activeLessonId: string;
+  learnerName: string;
 }
 
 function formatDuration(seconds: number) {
@@ -40,6 +45,7 @@ function formatDuration(seconds: number) {
 export function LessonPlayerClient({
   initialCourse,
   activeLessonId,
+  learnerName,
 }: LessonPlayerClientProps) {
   const router = useRouter();
   const [course, setCourse] = useState<CourseDetailDTO>(initialCourse);
@@ -48,6 +54,8 @@ export function LessonPlayerClient({
   const [savingCompletion, setSavingCompletion] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
   const [noteStatus, setNoteStatus] = useState<"idle" | "saved" | "error">("idle");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [showCertificate, setShowCertificate] = useState(false);
 
   // Video / Interactive Deck fallback state
   const [videoFailed, setVideoFailed] = useState(false);
@@ -79,33 +87,24 @@ export function LessonPlayerClient({
     activeIndex < flatLessons.length - 1 ? flatLessons[activeIndex + 1] : null;
 
   const [noteDraft, setNoteDraft] = useState(activeLesson?.progress.note ?? "");
-  const [watchedSec, setWatchedSec] = useState(activeLesson?.progress.watchedSec ?? 0);
+  const [watchedSec, setWatchedSec] = useState(
+    activeLesson?.progress.watchedSec ?? 0
+  );
 
-  // Sync local draft when switching lessons
+  const currentLessonId = activeLesson?.id;
   useEffect(() => {
-    if (!activeLesson) return;
-    setNoteDraft(activeLesson.progress.note);
-    setWatchedSec(activeLesson.progress.watchedSec);
-    lastSavedSecRef.current = activeLesson.progress.watchedSec;
-    setNoteStatus("idle");
-    setVideoFailed(false);
-    setDeckPlaying(false);
-  }, [activeLesson?.id]);
-
-  // Persist last visited lesson on enrollment
-  useEffect(() => {
-    if (!activeLesson) return;
+    if (!currentLessonId) return;
+    lastSavedSecRef.current = 0;
     fetch("/api/enrollments", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         courseId: course.id,
-        lastLessonId: activeLesson.id,
+        lastLessonId: currentLessonId,
       }),
     }).catch(() => {});
-  }, [course.id, activeLesson?.id]);
+  }, [course.id, currentLessonId]);
 
-  // Interactive Deck timer simulation when video is unavailable or interactive mode is toggled
   useEffect(() => {
     if (!deckPlaying || !activeLesson) return;
     const totalDemoSec = activeLesson.durationMin * 60;
@@ -124,7 +123,9 @@ export function LessonPlayerClient({
   if (!activeLesson) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <p className="text-lg font-semibold text-slate-900">No lessons available.</p>
+        <p className="text-lg font-semibold text-slate-900">
+          No lessons available.
+        </p>
         <Link href="/" className="mt-4 inline-block text-indigo-600 underline">
           Return to Catalog
         </Link>
@@ -154,7 +155,8 @@ export function LessonPlayerClient({
         enrolled: true,
         modules: updatedModules,
         completedLessons: completedCount,
-        progressPercent: total > 0 ? Math.round((completedCount / total) * 100) : 0,
+        progressPercent:
+          total > 0 ? Math.round((completedCount / total) * 100) : 0,
       };
     });
   }
@@ -170,6 +172,14 @@ export function LessonPlayerClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (res.status === 401) {
+      router.push(
+        `/login?next=${encodeURIComponent(
+          `/courses/${course.slug}/learn/${payload.lessonId}`
+        )}`
+      );
+      throw new Error("Authentication required");
+    }
     if (!res.ok) {
       throw new Error("Failed to save progress");
     }
@@ -177,6 +187,7 @@ export function LessonPlayerClient({
   }
 
   async function handleToggleComplete(forceState?: boolean) {
+    setActionError(null);
     const targetCompleted =
       typeof forceState === "boolean"
         ? forceState
@@ -199,7 +210,7 @@ export function LessonPlayerClient({
       });
       router.refresh();
     } catch {
-      // Revert on failure
+      setActionError("Could not save completion state. Please try again.");
       applyLocalProgressUpdate(activeLesson.id, (lesson) => ({
         ...lesson,
         progress: {
@@ -216,6 +227,7 @@ export function LessonPlayerClient({
     e.preventDefault();
     setSavingNote(true);
     setNoteStatus("idle");
+    setActionError(null);
     try {
       await persistProgress({
         lessonId: activeLesson.id,
@@ -310,6 +322,25 @@ export function LessonPlayerClient({
 
       {/* Main Split Workspace */}
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {actionError ? (
+          <div
+            role="alert"
+            className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span>{actionError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-rose-500 hover:text-rose-700 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : null}
+
         <div
           className={`grid gap-6 ${
             sidebarOpen ? "lg:grid-cols-12" : "lg:grid-cols-1"
@@ -326,20 +357,22 @@ export function LessonPlayerClient({
                   </span>
                   <div>
                     <p className="text-sm font-bold">
-                      Course Completed — Great Work!
+                      Course Completed — Certificate Unlocked!
                     </p>
                     <p className="text-xs text-emerald-800">
-                      You finished all {course.totalLessons} lessons in {course.title}.
+                      You finished all {course.totalLessons} lessons in{" "}
+                      {course.title}.
                     </p>
                   </div>
                 </div>
-                <Link
-                  href="/my-learning"
-                  className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+                <button
+                  type="button"
+                  onClick={() => setShowCertificate(true)}
+                  className="inline-flex w-fit items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
                 >
-                  View Achievements
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                  <Award className="h-3.5 w-3.5" />
+                  View Certificate
+                </button>
               </div>
             ) : null}
 
@@ -359,9 +392,11 @@ export function LessonPlayerClient({
                         if (
                           videoRef.current &&
                           activeLesson.progress.watchedSec > 2 &&
-                          activeLesson.progress.watchedSec < videoRef.current.duration - 2
+                          activeLesson.progress.watchedSec <
+                            videoRef.current.duration - 2
                         ) {
-                          videoRef.current.currentTime = activeLesson.progress.watchedSec;
+                          videoRef.current.currentTime =
+                            activeLesson.progress.watchedSec;
                         }
                       }}
                       onTimeUpdate={handleVideoTimeUpdate}
@@ -382,7 +417,8 @@ export function LessonPlayerClient({
                         Interactive Lesson Player
                       </span>
                       <span>
-                        {formatDuration(watchedSec)} / {formatDuration(totalLessonSec)}
+                        {formatDuration(watchedSec)} /{" "}
+                        {formatDuration(totalLessonSec)}
                       </span>
                     </div>
 
@@ -461,7 +497,7 @@ export function LessonPlayerClient({
                 <div className="flex items-center justify-between bg-slate-900 px-4 py-2 text-xs text-slate-300">
                   <span>
                     {videoFailed
-                      ? "Video stream unavailable offline — switched to Interactive Lesson Player"
+                      ? "Offline-safe mode — Interactive Lesson Player active"
                       : `Video Lesson • ${activeLesson.durationMin} min`}
                   </span>
                   {!videoFailed && activeLesson.videoUrl ? (
@@ -594,7 +630,7 @@ export function LessonPlayerClient({
                       </label>
                       {noteStatus === "saved" ? (
                         <span className="text-xs font-medium text-emerald-600">
-                          Saved to SQLite
+                          Saved to your account
                         </span>
                       ) : noteStatus === "error" ? (
                         <span className="text-xs font-medium text-rose-600">
@@ -648,7 +684,8 @@ export function LessonPlayerClient({
                     size="md"
                   />
                   <p className="text-xs text-slate-500">
-                    {course.completedLessons} of {course.totalLessons} lessons completed
+                    {course.completedLessons} of {course.totalLessons} lessons
+                    completed
                   </p>
                 </div>
 
@@ -681,8 +718,10 @@ export function LessonPlayerClient({
                                 <div className="min-w-0 flex-1">
                                   <p className="leading-snug">{lesson.title}</p>
                                   <p className="mt-0.5 text-[11px] font-normal text-slate-500">
-                                    {lesson.type === "VIDEO" ? "Video" : "Article"} &bull;{" "}
-                                    {lesson.durationMin}m
+                                    {lesson.type === "VIDEO"
+                                      ? "Video"
+                                      : "Article"}{" "}
+                                    &bull; {lesson.durationMin}m
                                   </p>
                                 </div>
                               </Link>
@@ -698,6 +737,72 @@ export function LessonPlayerClient({
           ) : null}
         </div>
       </div>
+
+      {/* Completion Certificate Modal */}
+      {showCertificate ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Course Completion Certificate"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-2xl overflow-hidden rounded-3xl border-4 border-indigo-200 bg-white p-8 sm:p-10 shadow-2xl text-center space-y-6">
+            <button
+              type="button"
+              onClick={() => setShowCertificate(false)}
+              aria-label="Close certificate"
+              className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md">
+              <GraduationCap className="h-7 w-7" />
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-600">
+                Certificate of Completion
+              </p>
+              <p className="text-sm text-slate-500">
+                LearnCraft Engineering Academy certifies that
+              </p>
+            </div>
+
+            <h2 className="text-3xl font-bold tracking-tight text-slate-900">
+              {learnerName}
+            </h2>
+
+            <div className="space-y-1">
+              <p className="text-sm text-slate-500">
+                has successfully completed the course
+              </p>
+              <p className="text-xl font-bold text-indigo-700">{course.title}</p>
+              <p className="text-xs text-slate-500">
+                {course.totalLessons} lessons &bull; {course.totalMinutes} minutes
+                of curriculum
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200 pt-6 text-left">
+              <div>
+                <p className="text-sm font-bold text-slate-900">
+                  {course.instructor}
+                </p>
+                <p className="text-xs text-slate-500">{course.instructorRole}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-600 cursor-pointer"
+              >
+                <Printer className="h-4 w-4" />
+                Print Certificate
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

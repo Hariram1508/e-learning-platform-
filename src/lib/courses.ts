@@ -38,6 +38,9 @@ export interface CourseSummaryDTO {
   instructor: string;
   instructorRole: string;
   accentColor: string;
+  rating: number;
+  studentsCount: number;
+  featured: boolean;
   totalMinutes: number;
   totalLessons: number;
   completedLessons: number;
@@ -55,23 +58,30 @@ export interface CourseDetailDTO extends CourseSummaryDTO {
 function parseOutcomes(raw: string): string[] {
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string")
+      : [];
   } catch {
     return [];
   }
 }
 
-export function computeProgressStats(totalLessons: number, completedLessons: number) {
+export function computeProgressStats(
+  totalLessons: number,
+  completedLessons: number
+) {
   if (totalLessons <= 0) {
     return 0;
   }
   return Math.round((completedLessons / totalLessons) * 100);
 }
 
-export async function getCatalogCourses(learnerId: string): Promise<CourseSummaryDTO[]> {
+export async function getCatalogCourses(
+  learnerId: string | null
+): Promise<CourseSummaryDTO[]> {
   const [courses, enrollments, progressRows] = await Promise.all([
     prisma.course.findMany({
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ featured: "desc" }, { createdAt: "asc" }],
       include: {
         modules: {
           orderBy: { order: "asc" },
@@ -84,22 +94,28 @@ export async function getCatalogCourses(learnerId: string): Promise<CourseSummar
         },
       },
     }),
-    prisma.enrollment.findMany({
-      where: { learnerId },
-    }),
-    prisma.lessonProgress.findMany({
-      where: { learnerId, completed: true },
-      select: { lessonId: true },
-    }),
+    learnerId
+      ? prisma.enrollment.findMany({ where: { learnerId } })
+      : Promise.resolve([]),
+    learnerId
+      ? prisma.lessonProgress.findMany({
+          where: { learnerId, completed: true },
+          select: { lessonId: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const enrollmentByCourse = new Map(enrollments.map((e) => [e.courseId, e]));
   const completedSet = new Set(progressRows.map((p) => p.lessonId));
 
   return courses.map((course) => {
-    const lessonIds = course.modules.flatMap((mod) => mod.lessons.map((l) => l.id));
+    const lessonIds = course.modules.flatMap((mod) =>
+      mod.lessons.map((l) => l.id)
+    );
     const totalLessons = lessonIds.length;
-    const completedLessons = lessonIds.filter((id) => completedSet.has(id)).length;
+    const completedLessons = lessonIds.filter((id) =>
+      completedSet.has(id)
+    ).length;
     const enrollment = enrollmentByCourse.get(course.id);
 
     return {
@@ -113,6 +129,9 @@ export async function getCatalogCourses(learnerId: string): Promise<CourseSummar
       instructor: course.instructor,
       instructorRole: course.instructorRole,
       accentColor: course.accentColor,
+      rating: course.rating,
+      studentsCount: course.studentsCount,
+      featured: course.featured,
       totalMinutes: course.totalMinutes,
       totalLessons,
       completedLessons,
@@ -126,7 +145,7 @@ export async function getCatalogCourses(learnerId: string): Promise<CourseSummar
 
 export async function getCourseBySlug(
   slug: string,
-  learnerId: string
+  learnerId: string | null
 ): Promise<CourseDetailDTO | null> {
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -146,23 +165,29 @@ export async function getCourseBySlug(
     return null;
   }
 
-  const lessonIds = course.modules.flatMap((mod) => mod.lessons.map((l) => l.id));
+  const lessonIds = course.modules.flatMap((mod) =>
+    mod.lessons.map((l) => l.id)
+  );
 
   const [enrollment, progressRows] = await Promise.all([
-    prisma.enrollment.findUnique({
-      where: {
-        learnerId_courseId: {
-          learnerId,
-          courseId: course.id,
-        },
-      },
-    }),
-    prisma.lessonProgress.findMany({
-      where: {
-        learnerId,
-        lessonId: { in: lessonIds },
-      },
-    }),
+    learnerId
+      ? prisma.enrollment.findUnique({
+          where: {
+            learnerId_courseId: {
+              learnerId,
+              courseId: course.id,
+            },
+          },
+        })
+      : Promise.resolve(null),
+    learnerId && lessonIds.length > 0
+      ? prisma.lessonProgress.findMany({
+          where: {
+            learnerId,
+            lessonId: { in: lessonIds },
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   const progressMap = new Map(progressRows.map((p) => [p.lessonId, p]));
@@ -191,7 +216,9 @@ export async function getCourseBySlug(
           completed,
           watchedSec: prog?.watchedSec ?? 0,
           note: prog?.note ?? "",
-          completedAt: prog?.completedAt ? prog.completedAt.toISOString() : null,
+          completedAt: prog?.completedAt
+            ? prog.completedAt.toISOString()
+            : null,
         },
       };
     }),
@@ -210,6 +237,9 @@ export async function getCourseBySlug(
     instructor: course.instructor,
     instructorRole: course.instructorRole,
     accentColor: course.accentColor,
+    rating: course.rating,
+    studentsCount: course.studentsCount,
+    featured: course.featured,
     totalMinutes: course.totalMinutes,
     totalLessons,
     completedLessons,

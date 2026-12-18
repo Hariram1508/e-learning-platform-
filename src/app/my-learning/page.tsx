@@ -1,27 +1,47 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowRight, Award, BookOpen, CheckCircle2, PlayCircle } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  CheckCircle2,
+  PlayCircle,
+} from "lucide-react";
 import { getCatalogCourses } from "@/lib/courses";
-import { getActiveLearnerId } from "@/lib/learner";
+import { getCurrentUser } from "@/lib/learner";
 import { CourseThumbnail } from "@/components/CourseThumbnail";
 import { ProgressBar } from "@/components/ProgressBar";
 
 async function MyLearningContent() {
-  const learnerId = await getActiveLearnerId();
-  const courses = await getCatalogCourses(learnerId);
+  const user = await getCurrentUser();
+  if (!user) {
+    return redirect("/login?next=/my-learning");
+  }
+
+  const courses = await getCatalogCourses(user.id);
   const enrolledCourses = courses.filter((c) => c.enrolled);
-  const completedCourses = enrolledCourses.filter((c) => c.progressPercent === 100);
-  const totalCompletedLessons = courses.reduce((sum, c) => sum + c.completedLessons, 0);
+  const completedCourses = enrolledCourses.filter(
+    (c) => c.progressPercent === 100
+  );
+  const totalCompletedLessons = courses.reduce(
+    (sum, c) => sum + c.completedLessons,
+    0
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            My Learning
+          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+            Student Dashboard
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
+            Welcome back, {user.name}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Track your enrolled courses, lesson completion, and resume where you left off.
+            Track your enrolled courses, lesson completion, and resume where you
+            left off.
           </p>
         </div>
 
@@ -41,8 +61,12 @@ async function MyLearningContent() {
             <BookOpen className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-2xl font-bold text-slate-900">{enrolledCourses.length}</p>
-            <p className="text-xs font-medium text-slate-500">Enrolled Courses</p>
+            <p className="text-2xl font-bold text-slate-900">
+              {enrolledCourses.length}
+            </p>
+            <p className="text-xs font-medium text-slate-500">
+              Enrolled Courses
+            </p>
           </div>
         </div>
 
@@ -51,8 +75,12 @@ async function MyLearningContent() {
             <CheckCircle2 className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-2xl font-bold text-slate-900">{totalCompletedLessons}</p>
-            <p className="text-xs font-medium text-slate-500">Lessons Completed</p>
+            <p className="text-2xl font-bold text-slate-900">
+              {totalCompletedLessons}
+            </p>
+            <p className="text-xs font-medium text-slate-500">
+              Lessons Completed
+            </p>
           </div>
         </div>
 
@@ -61,8 +89,12 @@ async function MyLearningContent() {
             <Award className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-2xl font-bold text-slate-900">{completedCourses.length}</p>
-            <p className="text-xs font-medium text-slate-500">Courses Finished</p>
+            <p className="text-2xl font-bold text-slate-900">
+              {completedCourses.length}
+            </p>
+            <p className="text-xs font-medium text-slate-500">
+              Certificates Earned
+            </p>
           </div>
         </div>
       </div>
@@ -73,8 +105,8 @@ async function MyLearningContent() {
             You haven&apos;t enrolled in any courses yet
           </p>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Browse the course catalog and click &ldquo;Enroll Free &amp; Start Learning&rdquo;
-            to begin tracking your progress.
+            Browse the course catalog and click &ldquo;Enroll Free &amp; Start
+            Learning&rdquo; to begin tracking your progress.
           </p>
           <Link
             href="/"
@@ -122,7 +154,8 @@ async function MyLearningContent() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs font-medium">
                         <span className="text-slate-600">
-                          {course.completedLessons} of {course.totalLessons} lessons
+                          {course.completedLessons} of {course.totalLessons}{" "}
+                          lessons
                         </span>
                         <span className="font-bold text-slate-900">
                           {course.progressPercent}%
@@ -141,7 +174,7 @@ async function MyLearningContent() {
                     >
                       <PlayCircle className="h-4 w-4" />
                       {course.progressPercent === 100
-                        ? "Review Lessons"
+                        ? "View Certificate & Review"
                         : "Continue Learning"}
                     </Link>
                   </div>

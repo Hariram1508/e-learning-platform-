@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getCourseBySlug } from "@/lib/courses";
-import { getActiveLearnerId } from "@/lib/learner";
+import { getCurrentUser } from "@/lib/learner";
 
 async function LearnRedirect({
   params,
@@ -9,9 +9,14 @@ async function LearnRedirect({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const learnerId = await getActiveLearnerId();
-  const course = await getCourseBySlug(slug, learnerId);
+  const user = await getCurrentUser();
+  if (!user) {
+    return redirect(
+      `/login?next=${encodeURIComponent(`/courses/${slug}/learn`)}`
+    );
+  }
 
+  const course = await getCourseBySlug(slug, user.id);
   if (!course) {
     return notFound();
   }

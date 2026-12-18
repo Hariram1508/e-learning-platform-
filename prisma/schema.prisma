@@ -8,12 +8,15 @@ datasource db {
 }
 
 model Learner {
-  id          String           @id
-  name        String
-  email       String?
-  createdAt   DateTime         @default(now())
-  enrollments Enrollment[]
-  progress    LessonProgress[]
+  id           String           @id @default(cuid())
+  name         String
+  email        String           @unique
+  passwordHash String
+  role         String           @default("STUDENT")
+  headline     String           @default("Full-Stack Learner")
+  createdAt    DateTime         @default(now())
+  enrollments  Enrollment[]
+  progress     LessonProgress[]
 }
 
 model Course {
@@ -27,6 +30,9 @@ model Course {
   instructor     String
   instructorRole String
   accentColor    String
+  rating         Float        @default(4.8)
+  studentsCount  Int          @default(1200)
+  featured       Boolean      @default(false)
   outcomes       String
   totalMinutes   Int
   createdAt      DateTime     @default(now())
